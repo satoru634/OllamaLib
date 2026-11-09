@@ -70,4 +70,5 @@
   <data name="Error_MessagesEmpty" xml:space="preserve"><value>メッセージが指定されていません。</value></data>
   <data name="Error_InvalidBaseAddress" xml:space="preserve"><value>Ollama の URL が正しくありません。http または https の絶対 URL を指定してください。</value></data>
   <data name="Error_InvalidTimeout" xml:space="preserve"><value>タイムアウトには 0 より大きい値を指定してください。</value></data>
+  <data name="Error_ToolNameEmpty" xml:space="preserve"><value>ツールの名前が指定されていません。</value></data>
 </root>
