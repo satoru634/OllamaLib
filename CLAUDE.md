@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-[Ollama](https://ollama.com/) の REST API クライアントライブラリ。チャット応答の取得（`POST /api/chat`）とモデル一覧の取得（`GET /api/tags`）を提供する。
+[Ollama](https://ollama.com/) の REST API クライアントライブラリ。チャット応答の取得（`POST /api/chat`。ツール付きの問い合わせを含む）、モデル一覧の取得（`GET /api/tags`）、モデルの機能の取得（`POST /api/show`）を提供する。
 
 **Ollama 関連のクラスのみ** を置く。Discord などのチャットサービスや UI（WPF など）に関するコードは置かない。外部パッケージには依存せず、`HttpClient` と System.Text.Json だけで実装する。
 

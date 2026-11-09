@@ -102,7 +102,14 @@ namespace OllamaLib.Services
         }
 
         /// <inheritdoc />
-        public async Task<ChatResult> ChatAsync(string model, IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+        public Task<ChatResult> ChatAsync(string model, IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+        {
+            return ChatAsync(model, messages, null, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<ChatResult> ChatAsync(
+            string model, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools, CancellationToken cancellationToken = default)
         {
             CultureInfo culture = Culture;
             if (string.IsNullOrWhiteSpace(model))
@@ -115,11 +122,17 @@ namespace OllamaLib.Services
                 throw new ArgumentException(LibStrings.Get("Error_MessagesEmpty", culture), nameof(messages));
             }
 
+            if (tools != null && tools.Any(t => t == null || string.IsNullOrWhiteSpace(t.Name)))
+            {
+                throw new ArgumentException(LibStrings.Get("Error_ToolNameEmpty", culture), nameof(tools));
+            }
+
             ChatRequestDto request = new ChatRequestDto
             {
                 Model = model,
-                Messages = messages.Select(m => new MessageDto { Role = ToApiRole(m.Role), Content = m.Content }).ToList(),
+                Messages = messages.Select(ToMessageDto).ToList(),
                 Stream = false,
+                Tools = tools == null || tools.Count == 0 ? null : tools.Select(ToToolDto).ToList(),
             };
 
             ChatResponseDto response = await SendAsync<ChatResponseDto>(
@@ -131,12 +144,42 @@ namespace OllamaLib.Services
             }
 
             string content = ThinkTagRemover.Remove(response.Message.Content);
-            if (content.Length == 0)
+            List<ToolCall> toolCalls = (response.Message.ToolCalls ?? new List<ToolCallDto>())
+                .Where(c => !string.IsNullOrWhiteSpace(c?.Function?.Name))
+                .Select(c => new ToolCall(c.Function!.Name!, ToolJson.NormalizeArguments(c.Function.Arguments))
+                {
+                    Id = string.IsNullOrEmpty(c.Id) ? null : c.Id,
+                })
+                .ToList();
+            if (content.Length == 0 && toolCalls.Count == 0)
             {
                 throw new OllamaException(OllamaErrorKind.EmptyResponse, LibStrings.Get("Error_EmptyResponse", culture));
             }
 
-            return new ChatResult(content, string.IsNullOrEmpty(response.Model) ? model : response.Model);
+            return new ChatResult(content, string.IsNullOrEmpty(response.Model) ? model : response.Model)
+            {
+                ToolCalls = toolCalls,
+            };
+        }
+
+        /// <inheritdoc />
+        public async Task<OllamaModelCapabilities> GetModelCapabilitiesAsync(string model, CancellationToken cancellationToken = default)
+        {
+            CultureInfo culture = Culture;
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                throw new ArgumentException(LibStrings.Get("Error_ModelEmpty", culture), nameof(model));
+            }
+
+            ShowResponseDto response = await SendAsync<ShowResponseDto>(
+                JsonContent.Create(new ShowRequestDto { Model = model }), HttpMethod.Post, "api/show", model, culture, cancellationToken);
+
+            List<string> capabilities = (response.Capabilities ?? new List<string?>())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return new OllamaModelCapabilities(model, capabilities);
         }
 
         /// <inheritdoc />
@@ -272,6 +315,50 @@ namespace OllamaLib.Services
         }
 
         /// <summary>
+        /// メッセージを API の形に変換する。ツールの呼び出しは assistant、ツールの名前・呼び出しの ID は tool のときだけ送る。
+        /// </summary>
+        private static MessageDto ToMessageDto(ChatMessage message)
+        {
+            MessageDto dto = new MessageDto { Role = ToApiRole(message.Role), Content = message.Content };
+            if (message.Role == ChatRole.Assistant && message.ToolCalls is { Count: > 0 } toolCalls)
+            {
+                dto.ToolCalls = toolCalls.Select(c => new ToolCallDto
+                {
+                    Id = string.IsNullOrEmpty(c.Id) ? null : c.Id,
+                    Function = new ToolCallFunctionDto { Name = c.Name, Arguments = ToolJson.NormalizeArguments(c.Arguments) },
+                }).ToList();
+            }
+
+            if (message.Role == ChatRole.Tool && !string.IsNullOrEmpty(message.ToolName))
+            {
+                dto.ToolName = message.ToolName;
+            }
+
+            if (message.Role == ChatRole.Tool && !string.IsNullOrEmpty(message.ToolCallId))
+            {
+                dto.ToolCallId = message.ToolCallId;
+            }
+
+            return dto;
+        }
+
+        /// <summary>
+        /// ツールの定義を API の形に変換する。
+        /// </summary>
+        private static ToolDto ToToolDto(ToolDefinition tool)
+        {
+            return new ToolDto
+            {
+                Function = new ToolFunctionDto
+                {
+                    Name = tool.Name,
+                    Description = tool.Description ?? string.Empty,
+                    Parameters = ToolJson.NormalizeParameters(tool.Parameters),
+                },
+            };
+        }
+
+        /// <summary>
         /// 役割を API の文字列に変換する。
         /// </summary>
         private static string ToApiRole(ChatRole role)
@@ -281,6 +368,7 @@ namespace OllamaLib.Services
                 ChatRole.System => "system",
                 ChatRole.User => "user",
                 ChatRole.Assistant => "assistant",
+                ChatRole.Tool => "tool",
                 _ => throw new ArgumentOutOfRangeException(nameof(role)),
             };
         }

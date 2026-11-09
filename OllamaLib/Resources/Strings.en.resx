@@ -70,4 +70,5 @@
   <data name="Error_MessagesEmpty" xml:space="preserve"><value>No messages were specified.</value></data>
   <data name="Error_InvalidBaseAddress" xml:space="preserve"><value>The Ollama URL is invalid. Please specify an absolute http or https URL.</value></data>
   <data name="Error_InvalidTimeout" xml:space="preserve"><value>The timeout must be greater than zero.</value></data>
+  <data name="Error_ToolNameEmpty" xml:space="preserve"><value>A tool name is not specified.</value></data>
 </root>
