@@ -4,7 +4,7 @@
 OllamaLib/                                  <- リポジトリルート
   OllamaLib.sln
   CLAUDE.md
-  .claude/                                  <- Claude Code 向けドキュメント
+  .claude/                                  <- Claude Code 向けドキュメント（実装状況・技術スタック・ディレクトリ構成・クラス関係図 class_diagram.md）
   OllamaLib/                                <- クラスライブラリ（net8.0、外部パッケージなし）
     OllamaLib.csproj
     OllamaException.cs                      <- 本ライブラリが送出する例外と、原因の種類（OllamaErrorKind）
