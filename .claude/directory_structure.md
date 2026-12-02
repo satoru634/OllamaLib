@@ -3,6 +3,8 @@
 ```
 OllamaLib/                                  <- リポジトリルート
   OllamaLib.sln
+  README.md                                 <- リポジトリの説明（日本語。概要・主な機能・使い方・ビルドとテスト）
+  README.en.md                              <- README.md の英語版
   CLAUDE.md
   .claude/                                  <- Claude Code 向けドキュメント（実装状況・技術スタック・ディレクトリ構成・クラス関係図 class_diagram.md）
   OllamaLib/                                <- クラスライブラリ（net8.0、外部パッケージなし）
